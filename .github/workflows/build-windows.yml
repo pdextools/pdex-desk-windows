@@ -1,3 +1,6 @@
+# Builds PDEX-Desk-Setup.exe on a Windows computer at GitHub and publishes it as a GitHub Release.
+# Runs by itself whenever package.json changes (for example a new "version"), or by hand:
+# Actions > Build PDEX Desk for Windows > Run workflow.
 name: Build PDEX Desk for Windows
 
 on:
@@ -30,12 +33,7 @@ jobs:
       - name: Build installer and publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: >
-          npx electron-builder --win --x64 --publish always
-          -c.publish.provider=github
-          -c.publish.owner=${{ github.repository_owner }}
-          -c.publish.repo=${{ github.event.repository.name }}
-          -c.publish.releaseType=release
+        run: npx electron-builder --win --x64 --publish always
 
       - name: Keep a copy with this run
         uses: actions/upload-artifact@v4
