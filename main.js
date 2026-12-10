@@ -16,7 +16,32 @@ const fs = require('fs');
 
 const DESK = 'https://desk.pdex.me';
 const START = DESK + '/index.html?source=windows-app';
-const OPEN_EXT = /\.(pdoc|psheet|pslides|pdexdoc|pdexsheet|pdexslide|docx|xlsx|csv|tsv|pptx|txt|md)$/i;
+const OPEN_EXT = /\.(pdoc|psheet|pslides|pdexdoc|pdexsheet|pdexslide|docx|xlsx|csv|tsv|pptx|txt|md|ziv|pdf)$/i;
+// v1.0.3: each PDex app has its own shortcut (Desktop + Start Menu) that opens straight into that app
+const PDEX = 'https://pdex.me';
+const APPS = {
+  pdex: { url: PDEX + '/?source=windows-app', name: 'PDex', ico: 'pdex.ico', desc: 'PDex – office, engineering and business tools' },
+  desk: { page: '/index.html', name: 'PDex Desk', ico: 'desk.ico', desc: 'PDex Desk – your smart office workspace' },
+  sheets: { page: '/sheets.html', name: 'PDex Sheets', ico: 'sheets.ico', desc: 'PDex Sheets – spreadsheets' },
+  writer: { page: '/writer.html', name: 'PDex Writer', ico: 'writer.ico', desc: 'PDex Writer – documents' },
+  slides: { page: '/slides.html', name: 'PDex Slides', ico: 'slides.ico', desc: 'PDex Slides – presentations' },
+  drive: { page: '/index.html#drive', name: 'PDex Drive', ico: 'drive.ico', desc: 'PDex Drive – your files' },
+  ziv: { page: '/ziv.html', name: 'PDex ZIV', ico: 'ziv.ico', desc: 'PDex ZIV – portable documents' },
+};
+// which app to open: --open=sheets (shortcut) or pdex://open/sheets (website "Open PDex" button)
+function appFromArgs(argv) {
+  for (const a of argv || []) {
+    let m = /^--open=([a-z]+)$/i.exec(a || '') || /^pdex:\/\/(?:open\/?)?([a-z]*)/i.exec(a || '');
+    if (m) { const k = (m[1] || 'desk').toLowerCase(); return APPS[k] ? k : 'desk'; }
+  }
+  return null;
+}
+function startUrl(k) {
+  const a = APPS[k] || APPS.desk;
+  if (a.url) return a.url;
+  const [pg, hash] = a.page.split('#');
+  return DESK + pg + '?source=windows-app' + (hash ? '#' + hash : '');
+}
 
 app.setAppUserModelId('me.pdex.desk');
 
@@ -40,7 +65,7 @@ function readForPage(p) {
 function deliverFiles() {
   if (!win || !pendingFiles.length) return;
   const list = [];
-  for (const p of pendingFiles.splice(0)) { try { list.push(readForPage(p)); } catch (e) { dialog.showErrorBox('PDEX Desk', 'Could not open "' + path.basename(p) + '":\n' + e.message); } }
+  for (const p of pendingFiles.splice(0)) { try { list.push(readForPage(p)); } catch (e) { dialog.showErrorBox('PDex Desk', 'Could not open "' + path.basename(p) + '":\n' + e.message); } }
   if (list.length) win.webContents.send('pdex:open-files', list);
 }
 let pageWantsFiles = false;
@@ -48,6 +73,10 @@ let pageWantsFiles = false;
 app.on('second-instance', (_e, argv) => {
   const f = filesFromArgs(argv);
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
+  const k = appFromArgs(argv);
+  if (!f.length && k === 'pdex') { openPdex(); return; }
+  if (!f.length && k) { deskWin().loadURL(startUrl(k)); deskWin().focus(); return; }
+  if (f.length && !win) { pendingFiles.push(...f); createWindow(); return; }
   if (f.length) {
     pendingFiles.push(...f);
     // the page is ready: deliver now; otherwise the page asks for them when it is ready
@@ -56,6 +85,7 @@ app.on('second-instance', (_e, argv) => {
 });
 
 function isDesk(u) { try { return new URL(u).origin === DESK; } catch (e) { return false; } }
+function isPdex(u) { try { const h = new URL(u); return h.protocol === 'https:' && (h.hostname === 'pdex.me' || h.hostname === 'www.pdex.me'); } catch (e) { return false; } }
 function openOutside(u) {
   try { const x = new URL(u); if (x.protocol === 'https:' || x.protocol === 'http:' || x.protocol === 'mailto:') shell.openExternal(u); } catch (e) {}
 }
@@ -63,20 +93,22 @@ function openOutside(u) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600,
-    title: 'PDEX Desk', icon: path.join(__dirname, 'build', 'icon.ico'),
+    title: 'PDex Desk', icon: themeIcon('desk', lastTheme.desk),
     backgroundColor: '#F4F3FB', show: false, autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true }
   });
   win.once('ready-to-show', () => win.show());
+  win.on('closed', () => { win = null; });
 
   // PDEX Desk pages stay in the app; PDEX tools (pdex.me) and other sites open in the normal browser
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isPdex(url)) { openPdex(url); return { action: 'deny' }; }
     if (isDesk(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: path.join(__dirname, 'build', 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } } };
     openOutside(url); return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (isDesk(url) || url.startsWith('file:')) return;
-    e.preventDefault(); openOutside(url);
+    e.preventDefault(); if (isPdex(url)) openPdex(url); else openOutside(url);
   });
   win.webContents.on('did-start-navigation', (e, _url, _inPlace, isMainFrame) => { if (e.isMainFrame !== undefined ? e.isMainFrame : isMainFrame) pageWantsFiles = false; });
 
@@ -86,7 +118,86 @@ function createWindow() {
     win.loadFile(path.join(__dirname, 'offline.html'));
   });
 
-  win.loadURL(START);
+  const first = appFromArgs(process.argv);
+  win.loadURL(startUrl(first && first !== 'pdex' ? first : 'desk'));
+  watchTheme(win, 'desk');
+}
+
+// ---------- v1.0.4: the PDex app (pdex.me tools) in its own window, installed together with PDex Desk ----------
+let pwin = null;
+function deskWin() { if (!win || win.isDestroyed()) createWindow(); return win; }
+function openPdex(url) {
+  if (pwin && !pwin.isDestroyed()) { if (url) pwin.loadURL(url); if (pwin.isMinimized()) pwin.restore(); pwin.focus(); return pwin; }
+  pwin = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 900, minHeight: 600, title: 'PDex', icon: themeIcon('pdex', lastTheme.pdex),
+    backgroundColor: '#0E0B24', show: false, autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true }
+  });
+  pwin.once('ready-to-show', () => pwin.show());
+  pwin.webContents.setWindowOpenHandler(({ url: u }) => {
+    if (isPdex(u)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: themeIcon('pdex', lastTheme.pdex) } };
+    if (isDesk(u)) { deskWin().loadURL(u); deskWin().focus(); return { action: 'deny' }; }
+    openOutside(u); return { action: 'deny' };
+  });
+  pwin.webContents.on('will-navigate', (e, u) => {
+    if (isPdex(u) || u.startsWith('file:')) return;
+    e.preventDefault();
+    if (isDesk(u)) { deskWin().loadURL(u); deskWin().focus(); } else openOutside(u);
+  });
+  pwin.webContents.on('did-fail-load', (_e, code, _d, u, main) => { if (main && code !== -3 && isPdex(u)) pwin.loadFile(path.join(__dirname, 'offline.html')); });
+  pwin.on('closed', () => { pwin = null; });
+  pwin.loadURL(url || startUrl('pdex'));
+  watchTheme(pwin, 'pdex');
+  return pwin;
+}
+
+// ---------- v1.0.4: app icons follow the colour theme chosen in PDex / PDex Desk ----------
+// The window/taskbar icon changes at once; the Desktop and Start Menu shortcut icons are updated too.
+const THEME_FILE = () => path.join(app.getPath('userData'), 'theme-icons.json');
+let lastTheme = { desk: 'purple', pdex: 'royal' };
+try { lastTheme = Object.assign(lastTheme, JSON.parse(fs.readFileSync(THEME_FILE(), 'utf8'))); } catch (e) {}
+const DESK_THEMES = ['purple', 'blue', 'teal', 'green', 'orange', 'rose', 'gold', 'graphite', 'bw'];
+const PDEX_THEMES = ['amber', 'blue', 'brightred', 'burgundy', 'emerald', 'gold', 'green', 'material', 'navy', 'orange', 'pearl', 'purple', 'red', 'rose', 'royal', 'slate', 'teal'];
+const PDEX_ALIAS = { ral1016: 'gold', ral2005: 'orange', ral5002: 'navy', ral6018: 'green', ral8023: 'amber', ral9003: 'pearl' };
+function themeIcon(kind, t) {
+  const dir = path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, 'build'), 'apps');
+  const f = path.join(dir, 'themes', kind + '-' + t + '.ico');
+  if (fs.existsSync(f)) return f;
+  const d = path.join(dir, kind + '.ico');
+  return fs.existsSync(d) ? d : path.join(__dirname, 'build', 'icon.ico');
+}
+function shortcutPaths(kind) {
+  const desk = app.getPath('desktop');
+  const sm = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+  return kind === 'pdex' ? [path.join(desk, 'PDex.lnk'), path.join(sm, 'PDex', 'PDex.lnk')] : [path.join(desk, 'PDex Desk.lnk'), path.join(sm, 'PDex Desk.lnk')];
+}
+function applyTheme(kind, t, w) {
+  const icon = themeIcon(kind, t);
+  try { if (w && !w.isDestroyed()) w.setIcon(icon); } catch (e) {}
+  if (lastTheme[kind] === t) return;
+  lastTheme[kind] = t;
+  try { fs.writeFileSync(THEME_FILE(), JSON.stringify(lastTheme)); } catch (e) {}
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  for (const p of shortcutPaths(kind)) {
+    try { if (fs.existsSync(p)) shell.writeShortcutLink(p, 'update', { icon, iconIndex: 0 }); } catch (e) {}
+  }
+  try { require('child_process').execFile('ie4uinit.exe', ['-show'], { windowsHide: true }, () => {}); } catch (e) {}
+}
+const READ_DESK = "(function(){var d=document.documentElement;if(d.getAttribute('data-dk-bw')==='on')return 'bw';return d.getAttribute('data-dk-accent')||'purple'})()";
+const READ_PDEX = "(function(){return document.documentElement.getAttribute('data-accent')||'royal'})()";
+function watchTheme(w, kind) {
+  const tick = async () => {
+    if (!w || w.isDestroyed()) return clearInterval(timer);
+    try {
+      let t = await w.webContents.executeJavaScript(kind === 'desk' ? READ_DESK : READ_PDEX, false);
+      t = String(t || '').toLowerCase();
+      if (kind === 'pdex') t = PDEX_ALIAS[t] || t;
+      const ok = kind === 'desk' ? DESK_THEMES : PDEX_THEMES;
+      if (ok.includes(t)) applyTheme(kind, t, w);
+    } catch (e) {}
+  };
+  const timer = setInterval(tick, 3000);
+  w.webContents.on('did-finish-load', () => setTimeout(tick, 800));
 }
 
 // ---------- window.pdexNative (only the desk.pdex.me page can call these) ----------
@@ -110,7 +221,7 @@ ipcMain.handle('pdex:openDialog', guard(async (e, o) => {
 }));
 
 ipcMain.handle('pdex:writeFile', guard(async (_e, p, data) => {
-  if (!isAllowed(p)) return { ok: false, error: 'PDEX Desk can only save where you chose with Save As.' };
+  if (!isAllowed(p)) return { ok: false, error: 'PDex Desk can only save where you chose with Save As.' };
   const buf = Buffer.from(data);
   const tmp = p + '.pdex-saving';
   try {
@@ -146,7 +257,7 @@ ipcMain.handle('pdex:printPdf', guard(async (e, o) => {
     await fs.promises.writeFile(r.filePath, pdf);
     shell.openPath(r.filePath);
     return { ok: true, path: r.filePath };
-  } catch (err) { dialog.showErrorBox('PDEX Desk', 'Could not save the PDF:\n' + err.message); return { ok: false }; }
+  } catch (err) { dialog.showErrorBox('PDex Desk', 'Could not save the PDF:\n' + err.message); return { ok: false }; }
 }));
 
 // ---------- updates (GitHub Releases) – always asks first ----------
@@ -159,38 +270,101 @@ function setupUpdates() {
   updater.allowDowngrade = false;
   updater.allowPrerelease = false;
   updater.on('update-available', async (info) => {
-    const r = await dialog.showMessageBox(win, { type: 'info', buttons: ['Download now', 'Later'], defaultId: 0, cancelId: 1, title: 'PDEX Desk update', message: 'A new version of PDEX Desk is ready: ' + info.version, detail: 'Your documents are not changed by an update.' });
-    if (r.response === 0) updater.downloadUpdate().catch((err) => dialog.showErrorBox('PDEX Desk', 'The update could not be downloaded:\n' + err.message));
+    const r = await dialog.showMessageBox(win, { type: 'info', buttons: ['Download now', 'Later'], defaultId: 0, cancelId: 1, title: 'PDex Desk update', message: 'A new version of PDex Desk is ready: ' + info.version, detail: 'Your documents are not changed by an update.' });
+    if (r.response === 0) updater.downloadUpdate().catch((err) => dialog.showErrorBox('PDex Desk', 'The update could not be downloaded:\n' + err.message));
   });
-  updater.on('update-not-available', () => { if (manualCheck) dialog.showMessageBox(win, { type: 'info', title: 'PDEX Desk', message: 'You have the latest version of PDEX Desk (' + app.getVersion() + ').' }); manualCheck = false; });
+  updater.on('update-not-available', () => { if (manualCheck) dialog.showMessageBox(win, { type: 'info', title: 'PDex Desk', message: 'You have the latest version of PDex Desk (' + app.getVersion() + ').' }); manualCheck = false; });
   updater.on('update-downloaded', async (info) => {
-    const r = await dialog.showMessageBox(win, { type: 'info', buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1, title: 'PDEX Desk update', message: 'PDEX Desk ' + info.version + ' is downloaded.', detail: 'Save your work, then restart to finish the update.' });
+    const r = await dialog.showMessageBox(win, { type: 'info', buttons: ['Restart and update', 'Later'], defaultId: 0, cancelId: 1, title: 'PDex Desk update', message: 'PDex Desk ' + info.version + ' is downloaded.', detail: 'Save your work, then restart to finish the update.' });
     if (r.response === 0) setImmediate(() => updater.quitAndInstall(false, true));
   });
-  updater.on('error', (err) => { if (manualCheck) dialog.showErrorBox('PDEX Desk', 'Could not check for updates:\n' + (err && err.message)); manualCheck = false; });
+  updater.on('error', (err) => { if (manualCheck) dialog.showErrorBox('PDex Desk', 'Could not check for updates:\n' + (err && err.message)); manualCheck = false; });
   setTimeout(() => updater.checkForUpdates().catch(() => {}), 15000);
 }
 ipcMain.handle('pdex:checkUpdates', guard(() => {
-  if (!updater) { dialog.showMessageBox(win, { type: 'info', title: 'PDEX Desk', message: 'Updates are checked in the installed app.' }); return; }
+  if (!updater) { dialog.showMessageBox(win, { type: 'info', title: 'PDex Desk', message: 'Updates are checked in the installed app.' }); return; }
   manualCheck = true; updater.checkForUpdates().catch(() => {});
 }));
 
 // small menu (press Alt to see it)
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'File', submenu: [{ label: 'PDEX Desk home', click: () => win && win.loadURL(START) }, { type: 'separator' }, { role: 'quit', label: 'Exit' }] },
+    { label: 'File', submenu: [{ label: 'PDex Desk home', click: () => win && win.loadURL(START) }, { label: 'PDex (tools)', click: () => openPdex() }, { label: 'PDex Sheets', click: () => win && win.loadURL(startUrl('sheets')) }, { label: 'PDex Writer', click: () => win && win.loadURL(startUrl('writer')) }, { label: 'PDex Slides', click: () => win && win.loadURL(startUrl('slides')) }, { label: 'PDex Drive', click: () => win && win.loadURL(startUrl('drive')) }, { label: 'PDex ZIV', click: () => win && win.loadURL(startUrl('ziv')) }, { type: 'separator' }, { role: 'quit', label: 'Exit' }] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'reload' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => { if (updater) { manualCheck = true; updater.checkForUpdates().catch(() => {}); } } }, { label: 'PDEX website', click: () => shell.openExternal('https://pdex.me') }, { label: 'About PDEX Desk', click: () => dialog.showMessageBox(win, { type: 'info', title: 'PDEX Desk', message: 'PDEX Desk ' + app.getVersion(), detail: 'Your Smart Office Workspace – desk.pdex.me\npdextools@gmail.com' }) }] }
+    { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => { if (updater) { manualCheck = true; updater.checkForUpdates().catch(() => {}); } } }, { label: 'PDex website', click: () => openPdex() }, { label: 'About PDex Desk', click: () => dialog.showMessageBox(win, { type: 'info', title: 'PDex Desk', message: 'PDex Desk ' + app.getVersion(), detail: 'Your Smart Office Workspace – desk.pdex.me\npdextools@gmail.com' }) }] }
   ]));
 }
 
+// ---------- v1.0.1: make sure .psheet / .pdoc / .pslides always show the PDEX logos ----------
+// The installer sets this up, but on some computers Windows keeps an older "Open with" choice
+// (for example Notepad or a browser) or an old icon cache, and then the files stay blank.
+// On every start the app quietly repairs it for this Windows user only (HKCU – no admin needed).
+function repairFileIcons() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  const { execFile } = require('child_process');
+  const exe = process.execPath;
+  const res = process.resourcesPath;
+  const TYPES = [
+    ['PDEX.Desk.Sheet', 'PDex Sheet', 'psheet', ['psheet', 'pdexsheet']],
+    ['PDEX.Desk.Write', 'PDex Writer document', 'pdoc', ['pdoc', 'pdexdoc']],
+    ['PDEX.Desk.Slides', 'PDex Slides presentation', 'pslides', ['pslides', 'pdexslide']],
+    ['PDEX.Desk.Ziv', 'PDex ZIV document', 'pziv', ['ziv']],
+  ];
+  const run = (args) => new Promise((ok) => execFile('reg.exe', args, { windowsHide: true }, () => ok()));
+  const C = 'HKCU\\Software\\Classes\\';
+  const FE = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\';
+  (async () => {
+    for (const [id, desc, ico, exts] of TYPES) {
+      let icon = path.join(res, ico + '.ico');
+      if (!fs.existsSync(icon)) icon = exe;
+      await run(['add', C + id, '/ve', '/d', desc, '/f']);
+      await run(['add', C + id + '\\DefaultIcon', '/ve', '/d', icon + ',0', '/f']);
+      await run(['add', C + id + '\\shell\\open\\command', '/ve', '/d', '"' + exe + '" "%1"', '/f']);
+      for (const x of exts) {
+        await run(['add', C + '.' + x, '/ve', '/d', id, '/f']);
+        await run(['add', C + '.' + x + '\\OpenWithProgids', '/v', id, '/t', 'REG_NONE', '/f']);
+        // an old "Open with" choice wins over our logo – remove it (only for PDEX file types)
+        await run(['delete', FE + '.' + x + '\\UserChoice', '/f']);
+        await run(['delete', FE + '.' + x + '\\OpenWithList', '/f']);
+      }
+    }
+    // tell Windows to refresh its icons
+    execFile('ie4uinit.exe', ['-show'], { windowsHide: true }, () => {});
+  })().catch(() => {});
+}
+
+// ---------- v1.0.3: shortcuts with their own logo for PDex Desk, Sheets, Writer, Slides, Drive ----------
+// Made once per app version (so a shortcut the user deleted on purpose is not forced back every start).
+function ensureShortcuts() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try {
+    const flag = path.join(app.getPath('userData'), 'shortcuts-' + app.getVersion() + '.done');
+    const iconDir = path.join(process.resourcesPath, 'apps');
+    const startMenu = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'PDex');
+    const firstTime = !fs.existsSync(flag);
+    fs.mkdirSync(startMenu, { recursive: true });
+    for (const k of ['pdex', 'sheets', 'writer', 'slides', 'drive']) {
+      const a = APPS[k];
+      const icon = k === 'pdex' ? themeIcon('pdex', lastTheme.pdex) : (fs.existsSync(path.join(iconDir, a.ico)) ? path.join(iconDir, a.ico) : process.execPath);
+      const opt = { target: process.execPath, args: '--open=' + k, description: a.desc, icon, iconIndex: 0, appUserModelId: 'me.pdex.desk' };
+      // the installer makes them; this only fills in a missing Start Menu shortcut (Desktop ones the user may delete on purpose)
+      const lnk = path.join(startMenu, a.name + '.lnk');
+      if (firstTime && !fs.existsSync(lnk)) shell.writeShortcutLink(lnk, 'create', opt);
+    }
+    if (firstTime) fs.writeFileSync(flag, String(Date.now()));
+  } catch (e) {}
+}
+
 app.whenReady().then(() => {
+  try { app.setAsDefaultProtocolClient('pdex'); } catch (e) {}
   // no camera / microphone / location for PDEX Desk
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['clipboard-read', 'clipboard-sanitized-write', 'fullscreen', 'notifications'].includes(perm) && isDesk(wc.getURL())));
   pendingFiles.push(...filesFromArgs(process.argv));
   buildMenu();
-  createWindow();
+  if (appFromArgs(process.argv) === 'pdex' && !pendingFiles.length) openPdex(); else createWindow();
   setupUpdates();
+  setTimeout(repairFileIcons, 1500);
+  setTimeout(ensureShortcuts, 2500);
 });
 app.on('window-all-closed', () => app.quit());
