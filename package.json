@@ -1,3 +1,63 @@
+{
+  "name": "pdex-desk",
+  "productName": "PDEX Desk",
+  "version": "1.0.0",
+  "description": "PDEX Desk – Your Smart Office Workspace (Windows app)",
+  "author": "PDEX <pdextools@gmail.com>",
+  "homepage": "https://desk.pdex.me",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "me.pdex.desk",
+    "productName": "PDEX Desk",
+    "copyright": "© PDEX",
+    "artifactName": "PDEX-Desk-Setup.${ext}",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "PDEX Desk",
+      "uninstallDisplayName": "PDEX Desk",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "fileAssociations": [
       {
         "ext": ["psheet", "pdexsheet"],
         "name": "PDEX.Desk.Sheet",
