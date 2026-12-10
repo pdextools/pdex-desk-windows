@@ -58,33 +58,3 @@
       "uninstallerIcon": "build/icon.ico"
     },
     "fileAssociations": [
-      {
-        "ext": ["psheet", "pdexsheet"],
-        "name": "PDEX.Desk.Sheet",
-        "description": "PDEX Desk Sheet",
-        "mimeType": "application/x-pdex-sheet",
-        "role": "Editor"
-      },
-      {
-        "ext": ["pdoc", "pdexdoc"],
-        "name": "PDEX.Desk.Write",
-        "description": "PDEX Desk Write document",
-        "mimeType": "application/x-pdex-doc",
-        "role": "Editor"
-      },
-      {
-        "ext": ["pslides", "pdexslide"],
-        "name": "PDEX.Desk.Slides",
-        "description": "PDEX Desk Slides presentation",
-        "mimeType": "application/x-pdex-slides",
-        "role": "Editor"
-      }
-    ],
-    "publish": [
-      {
-        "provider": "github",
-        "releaseType": "release"
-      }
-    ]
-  }
-}
