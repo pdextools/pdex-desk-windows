@@ -35,3 +35,8 @@ Website पर Download बटन चालू करना
   "Windows protected your PC" दिखा सकता है: More info > Run anyway। ये सिर्फ़ install के समय एक बार आता है।
 - Install सिर्फ़ उसी Windows user के लिए होता है, admin password नहीं चाहिए।
 - फ़ाइलें सिर्फ़ user के अपने computer पर रहती हैं; app सिर्फ़ वहीं लिखता है जहाँ user ने Save As में चुना।
+
+v1.0.7 – PDex Pack (.pdpack)
+- .pdpack files par PDex Pack ka logo aata hai aur double-click se PDex Pack (desk.pdex.me/pack) me khulti hain.
+- Start Menu > PDex > "PDex Pack" shortcut. Menu (Alt) > File > PDex Pack.
+- Naye files: build/ppack.ico (file icon), build/apps/pack.ico (shortcut icon).
