@@ -3,7 +3,8 @@
  * The window shows PDEX Desk from https://desk.pdex.me, so every website update reaches the app at once
  * (the site's own service worker keeps it working offline after the first start).
  * The app adds what a website cannot do:
- *  - .psheet / .pdoc / .pslides files get the PDEX logos and open with a double-click (set up by the installer)
+ *  - .psheet / .pdoc / .pslides / .ziv / .pdpack files get the PDEX logos and open with a double-click (set up by the installer)
+ *  - v1.0.7: .pdpack (PDex Pack) files open straight in PDex Pack
  *  - real Windows Save / Save As / Open dialogs (window.pdexNative, see preload.js)
  *  - "Save as PDF" straight to a file
  *  - safe updates from GitHub Releases (asks first, SHA-512 checked by electron-updater)
@@ -16,7 +17,8 @@ const fs = require('fs');
 
 const DESK = 'https://desk.pdex.me';
 const START = DESK + '/index.html?source=windows-app';
-const OPEN_EXT = /\.(pdoc|psheet|pslides|pdexdoc|pdexsheet|pdexslide|docx|xlsx|csv|tsv|pptx|txt|md|ziv|pdf)$/i;
+const OPEN_EXT = /\.(pdoc|psheet|pslides|pdexdoc|pdexsheet|pdexslide|docx|xlsx|csv|tsv|pptx|txt|md|ziv|pdf|pdpack)$/i;
+const isPack = (p) => /\.pdpack$/i.test(p);   // v1.0.7: PDex Pack files go to the PDex Pack page
 // v1.0.3: each PDex app has its own shortcut (Desktop + Start Menu) that opens straight into that app
 const PDEX = 'https://pdex.me';
 const APPS = {
@@ -27,6 +29,7 @@ const APPS = {
   slides: { page: '/slides.html', name: 'PDex Slides', ico: 'slides.ico', desc: 'PDex Slides – presentations' },
   drive: { page: '/index.html#drive', name: 'PDex Drive', ico: 'drive.ico', desc: 'PDex Drive – your files' },
   ziv: { page: '/ziv.html', name: 'PDex ZIV', ico: 'ziv.ico', desc: 'PDex ZIV – portable documents' },
+  pack: { page: '/pack.html#extract', name: 'PDex Pack', ico: 'pack.ico', desc: 'PDex Pack – pack, open and share .pdpack files' },
 };
 // which app to open: --open=sheets (shortcut) or pdex://open/sheets (website "Open PDex" button)
 function appFromArgs(argv) {
@@ -77,6 +80,8 @@ app.on('second-instance', (_e, argv) => {
   if (!f.length && k === 'pdex') { openPdex(); return; }
   if (!f.length && k) { deskWin().loadURL(startUrl(k)); deskWin().focus(); return; }
   if (f.length && !win) { pendingFiles.push(...f); createWindow(); return; }
+  // v1.0.7: a double-clicked .pdpack opens PDex Pack; the page asks for the file when it is ready
+  if (f.length && f.some(isPack)) { pendingFiles.push(...f); pageWantsFiles = false; deskWin().loadURL(startUrl('pack')); deskWin().focus(); return; }
   if (f.length) {
     pendingFiles.push(...f);
     // the page is ready: deliver now; otherwise the page asks for them when it is ready
@@ -119,7 +124,7 @@ function createWindow() {
   });
 
   const first = appFromArgs(process.argv);
-  win.loadURL(startUrl(first && first !== 'pdex' ? first : 'desk'));
+  win.loadURL(pendingFiles.some(isPack) ? startUrl('pack') : startUrl(first && first !== 'pdex' ? first : 'desk'));
   watchTheme(win, 'desk');
 }
 
@@ -289,14 +294,14 @@ ipcMain.handle('pdex:checkUpdates', guard(() => {
 // small menu (press Alt to see it)
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'File', submenu: [{ label: 'PDex Desk home', click: () => win && win.loadURL(START) }, { label: 'PDex (tools)', click: () => openPdex() }, { label: 'PDex Sheets', click: () => win && win.loadURL(startUrl('sheets')) }, { label: 'PDex Writer', click: () => win && win.loadURL(startUrl('writer')) }, { label: 'PDex Slides', click: () => win && win.loadURL(startUrl('slides')) }, { label: 'PDex Drive', click: () => win && win.loadURL(startUrl('drive')) }, { label: 'PDex ZIV', click: () => win && win.loadURL(startUrl('ziv')) }, { type: 'separator' }, { role: 'quit', label: 'Exit' }] },
+    { label: 'File', submenu: [{ label: 'PDex Desk home', click: () => win && win.loadURL(START) }, { label: 'PDex (tools)', click: () => openPdex() }, { label: 'PDex Sheets', click: () => win && win.loadURL(startUrl('sheets')) }, { label: 'PDex Writer', click: () => win && win.loadURL(startUrl('writer')) }, { label: 'PDex Slides', click: () => win && win.loadURL(startUrl('slides')) }, { label: 'PDex Drive', click: () => win && win.loadURL(startUrl('drive')) }, { label: 'PDex ZIV', click: () => win && win.loadURL(startUrl('ziv')) }, { label: 'PDex Pack', click: () => win && win.loadURL(startUrl('pack')) }, { type: 'separator' }, { role: 'quit', label: 'Exit' }] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'reload' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => { if (updater) { manualCheck = true; updater.checkForUpdates().catch(() => {}); } } }, { label: 'PDex website', click: () => openPdex() }, { label: 'About PDex Desk', click: () => dialog.showMessageBox(win, { type: 'info', title: 'PDex Desk', message: 'PDex Desk ' + app.getVersion(), detail: 'Your Smart Office Workspace – desk.pdex.me\npdextools@gmail.com' }) }] }
   ]));
 }
 
-// ---------- v1.0.1: make sure .psheet / .pdoc / .pslides always show the PDEX logos ----------
+// ---------- v1.0.1: make sure .psheet / .pdoc / .pslides / .ziv / .pdpack always show the PDEX logos ----------
 // The installer sets this up, but on some computers Windows keeps an older "Open with" choice
 // (for example Notepad or a browser) or an old icon cache, and then the files stay blank.
 // On every start the app quietly repairs it for this Windows user only (HKCU – no admin needed).
@@ -310,6 +315,7 @@ function repairFileIcons() {
     ['PDEX.Desk.Write', 'PDex Writer document', 'pdoc', ['pdoc', 'pdexdoc']],
     ['PDEX.Desk.Slides', 'PDex Slides presentation', 'pslides', ['pslides', 'pdexslide']],
     ['PDEX.Desk.Ziv', 'PDex ZIV document', 'pziv', ['ziv']],
+    ['PDEX.Desk.Pack', 'PDex Pack file', 'ppack', ['pdpack']],
   ];
   const run = (args) => new Promise((ok) => execFile('reg.exe', args, { windowsHide: true }, () => ok()));
   const C = 'HKCU\\Software\\Classes\\';
@@ -344,7 +350,7 @@ function ensureShortcuts() {
     const startMenu = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'PDex');
     const firstTime = !fs.existsSync(flag);
     fs.mkdirSync(startMenu, { recursive: true });
-    for (const k of ['pdex', 'sheets', 'writer', 'slides', 'drive']) {
+    for (const k of ['pdex', 'sheets', 'writer', 'slides', 'drive', 'pack']) {
       const a = APPS[k];
       const icon = k === 'pdex' ? themeIcon('pdex', lastTheme.pdex) : (fs.existsSync(path.join(iconDir, a.ico)) ? path.join(iconDir, a.ico) : process.execPath);
       const opt = { target: process.execPath, args: '--open=' + k, description: a.desc, icon, iconIndex: 0, appUserModelId: 'me.pdex.desk' };

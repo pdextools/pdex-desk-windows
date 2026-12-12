@@ -1,7 +1,7 @@
 {
   "name": "pdex-desk",
   "productName": "PDEX Desk",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "PDex Desk – Your Smart Office Workspace (Windows app)",
   "author": "PDEX <pdextools@gmail.com>",
   "homepage": "https://desk.pdex.me",
@@ -38,6 +38,7 @@
       "build/psheet.ico",
       "build/pslides.ico",
       "build/pziv.ico",
+      "build/ppack.ico",
       "package.json"
     ],
     "win": {
@@ -108,6 +109,16 @@
         "mimeType": "application/x-pdex-ziv",
         "role": "Editor",
         "icon": "pziv.ico"
+      },
+      {
+        "ext": [
+          "pdpack"
+        ],
+        "name": "PDEX.Desk.Pack",
+        "description": "PDex Pack file",
+        "mimeType": "application/vnd.pdex.pack",
+        "role": "Editor",
+        "icon": "ppack.ico"
       }
     ],
     "publish": [
