@@ -1,0 +1,9 @@
+PDEX Desk 1.0.8 (30 Dec 2026) – on top of live 1.0.7
+
+- App now opens desk.pdex.qa (new address). desk.pdex.me is still accepted, so nothing breaks.
+- Fix: after the move to pdex.qa, the app did not treat desk.pdex.qa as its own page, so Windows
+  Save / Open dialogs, double-click on .pdoc/.psheet/.pslides files and "Save as PDF" could stop working.
+  Now both addresses work.
+- PDex tool links (pdex.qa and pdex.me) open in the PDex app window again, not in the browser.
+- "PDex website" menu opens https://pdex.qa.
+Nothing else changed.

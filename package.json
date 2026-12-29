@@ -1,10 +1,10 @@
 {
   "name": "pdex-desk",
   "productName": "PDEX Desk",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "PDex Desk – Your Smart Office Workspace (Windows app)",
   "author": "PDEX <pdextools@gmail.com>",
-  "homepage": "https://desk.pdex.me",
+  "homepage": "https://desk.pdex.qa",
   "license": "UNLICENSED",
   "private": true,
   "main": "main.js",

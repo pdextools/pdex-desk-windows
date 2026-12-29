@@ -1,6 +1,6 @@
 /* PDEX Desk – Windows app (Electron)
  *
- * The window shows PDEX Desk from https://desk.pdex.me, so every website update reaches the app at once
+ * The window shows PDEX Desk from https://desk.pdex.qa, so every website update reaches the app at once
  * (the site's own service worker keeps it working offline after the first start).
  * The app adds what a website cannot do:
  *  - .psheet / .pdoc / .pslides / .ziv / .pdpack files get the PDEX logos and open with a double-click (set up by the installer)
@@ -15,12 +15,13 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session } = require('e
 const path = require('path');
 const fs = require('fs');
 
-const DESK = 'https://desk.pdex.me';
+const DESK = 'https://desk.pdex.qa';   // v1.0.8: new address (desk.pdex.me still accepted)
+const DESK_ORIGINS = ['https://desk.pdex.qa', 'https://desk.pdex.me'];
 const START = DESK + '/index.html?source=windows-app';
 const OPEN_EXT = /\.(pdoc|psheet|pslides|pdexdoc|pdexsheet|pdexslide|docx|xlsx|csv|tsv|pptx|txt|md|ziv|pdf|pdpack)$/i;
 const isPack = (p) => /\.pdpack$/i.test(p);   // v1.0.7: PDex Pack files go to the PDex Pack page
 // v1.0.3: each PDex app has its own shortcut (Desktop + Start Menu) that opens straight into that app
-const PDEX = 'https://pdex.me';
+const PDEX = 'https://pdex.qa';
 const APPS = {
   pdex: { url: PDEX + '/?source=windows-app', name: 'PDex', ico: 'pdex.ico', desc: 'PDex – office, engineering and business tools' },
   desk: { page: '/index.html', name: 'PDex Desk', ico: 'desk.ico', desc: 'PDex Desk – your smart office workspace' },
@@ -89,8 +90,8 @@ app.on('second-instance', (_e, argv) => {
   }
 });
 
-function isDesk(u) { try { return new URL(u).origin === DESK; } catch (e) { return false; } }
-function isPdex(u) { try { const h = new URL(u); return h.protocol === 'https:' && (h.hostname === 'pdex.me' || h.hostname === 'www.pdex.me'); } catch (e) { return false; } }
+function isDesk(u) { try { return DESK_ORIGINS.includes(new URL(u).origin); } catch (e) { return false; } }
+function isPdex(u) { try { const h = new URL(u); return h.protocol === 'https:' && ['pdex.qa', 'www.pdex.qa', 'pdex.me', 'www.pdex.me'].includes(h.hostname); } catch (e) { return false; } }
 function openOutside(u) {
   try { const x = new URL(u); if (x.protocol === 'https:' || x.protocol === 'http:' || x.protocol === 'mailto:') shell.openExternal(u); } catch (e) {}
 }
@@ -105,7 +106,7 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });
 
-  // PDEX Desk pages stay in the app; PDEX tools (pdex.me) and other sites open in the normal browser
+  // PDEX Desk pages stay in the app; PDEX tools (pdex.qa) and other sites open in the normal browser
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isPdex(url)) { openPdex(url); return { action: 'deny' }; }
     if (isDesk(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: path.join(__dirname, 'build', 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } } };
@@ -205,7 +206,7 @@ function watchTheme(w, kind) {
   w.webContents.on('did-finish-load', () => setTimeout(tick, 800));
 }
 
-// ---------- window.pdexNative (only the desk.pdex.me page can call these) ----------
+// ---------- window.pdexNative (only the desk.pdex.qa / desk.pdex.me page can call these) ----------
 function fromDesk(e) { return e.senderFrame && isDesk(e.senderFrame.url); }
 function guard(fn) { return async (e, ...a) => { if (!fromDesk(e)) throw new Error('Not allowed'); return fn(e, ...a); }; }
 const winOf = (e) => BrowserWindow.fromWebContents(e.sender) || win;
@@ -297,7 +298,7 @@ function buildMenu() {
     { label: 'File', submenu: [{ label: 'PDex Desk home', click: () => win && win.loadURL(START) }, { label: 'PDex (tools)', click: () => openPdex() }, { label: 'PDex Sheets', click: () => win && win.loadURL(startUrl('sheets')) }, { label: 'PDex Writer', click: () => win && win.loadURL(startUrl('writer')) }, { label: 'PDex Slides', click: () => win && win.loadURL(startUrl('slides')) }, { label: 'PDex Drive', click: () => win && win.loadURL(startUrl('drive')) }, { label: 'PDex ZIV', click: () => win && win.loadURL(startUrl('ziv')) }, { label: 'PDex Pack', click: () => win && win.loadURL(startUrl('pack')) }, { type: 'separator' }, { role: 'quit', label: 'Exit' }] },
     { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'View', submenu: [{ role: 'reload' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
-    { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => { if (updater) { manualCheck = true; updater.checkForUpdates().catch(() => {}); } } }, { label: 'PDex website', click: () => openPdex() }, { label: 'About PDex Desk', click: () => dialog.showMessageBox(win, { type: 'info', title: 'PDex Desk', message: 'PDex Desk ' + app.getVersion(), detail: 'Your Smart Office Workspace – desk.pdex.me\npdextools@gmail.com' }) }] }
+    { label: 'Help', submenu: [{ label: 'Check for updates…', click: () => { if (updater) { manualCheck = true; updater.checkForUpdates().catch(() => {}); } } }, { label: 'PDex website', click: () => openPdex() }, { label: 'About PDex Desk', click: () => dialog.showMessageBox(win, { type: 'info', title: 'PDex Desk', message: 'PDex Desk ' + app.getVersion(), detail: 'Your Smart Office Workspace – desk.pdex.qa\npdextools@gmail.com' }) }] }
   ]));
 }
 

@@ -2,7 +2,7 @@ PDEX Desk – Windows App (Setup.exe) – आसान गाइड
 =================================================
 
 ये app क्या करता है
-- PDEX Desk को अपनी window में खोलता है (desk.pdex.me से, इसलिए website का हर update app में अपने-आप आता है)।
+- PDEX Desk को अपनी window में खोलता है (desk.pdex.qa से, इसलिए website का हर update app में अपने-आप आता है)।
 - Install होते ही .psheet, .pdoc, .pslides फ़ाइलों पर PDEX का logo आ जाता है और double-click से फ़ाइल PDEX Desk में खुलती है।
 - Save / Save As / Open के लिए असली Windows dialog, "Save as PDF" सीधे PDF फ़ाइल में।
 - नया version आने पर पूछकर update करता है।

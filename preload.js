@@ -1,9 +1,9 @@
 /* PDEX Desk – bridge between the PDEX Desk page and Windows.
- * window.pdexNative is given ONLY to the real PDEX Desk site (https://desk.pdex.me); any other page gets nothing. */
+ * window.pdexNative is given ONLY to the real PDEX Desk site (https://desk.pdex.qa, old address desk.pdex.me); any other page gets nothing. */
 'use strict';
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
-if (location.origin === 'https://desk.pdex.me') {
+if (location.origin === 'https://desk.pdex.qa' || location.origin === 'https://desk.pdex.me') {
   let pdfNext = null;   // set by "Save as PDF": the next print goes into a PDF file instead of the printer
   let filesCb = null;
 
