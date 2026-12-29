@@ -17,20 +17,20 @@ const fs = require('fs');
 
 const DESK = 'https://desk.pdex.qa';   // v1.0.8: new address (desk.pdex.me still accepted)
 const DESK_ORIGINS = ['https://desk.pdex.qa', 'https://desk.pdex.me'];
-const START = DESK + '/index.html?source=windows-app';
+const START = DESK + '/pdex-docs/index.html?source=windows-app';   // v1.0.9: on desk.pdex.qa the Desk lives under /pdex-docs/
 const OPEN_EXT = /\.(pdoc|psheet|pslides|pdexdoc|pdexsheet|pdexslide|docx|xlsx|csv|tsv|pptx|txt|md|ziv|pdf|pdpack)$/i;
 const isPack = (p) => /\.pdpack$/i.test(p);   // v1.0.7: PDex Pack files go to the PDex Pack page
 // v1.0.3: each PDex app has its own shortcut (Desktop + Start Menu) that opens straight into that app
 const PDEX = 'https://pdex.qa';
 const APPS = {
   pdex: { url: PDEX + '/?source=windows-app', name: 'PDex', ico: 'pdex.ico', desc: 'PDex – office, engineering and business tools' },
-  desk: { page: '/index.html', name: 'PDex Desk', ico: 'desk.ico', desc: 'PDex Desk – your smart office workspace' },
-  sheets: { page: '/sheets.html', name: 'PDex Sheets', ico: 'sheets.ico', desc: 'PDex Sheets – spreadsheets' },
-  writer: { page: '/writer.html', name: 'PDex Writer', ico: 'writer.ico', desc: 'PDex Writer – documents' },
-  slides: { page: '/slides.html', name: 'PDex Slides', ico: 'slides.ico', desc: 'PDex Slides – presentations' },
-  drive: { page: '/index.html#drive', name: 'PDex Drive', ico: 'drive.ico', desc: 'PDex Drive – your files' },
-  ziv: { page: '/ziv.html', name: 'PDex ZIV', ico: 'ziv.ico', desc: 'PDex ZIV – portable documents' },
-  pack: { page: '/pack.html#extract', name: 'PDex Pack', ico: 'pack.ico', desc: 'PDex Pack – pack, open and share .pdpack files' },
+  desk: { page: '/pdex-docs/index.html', name: 'PDex Desk', ico: 'desk.ico', desc: 'PDex Desk – your smart office workspace' },
+  sheets: { page: '/pdex-docs/sheets.html', name: 'PDex Sheets', ico: 'sheets.ico', desc: 'PDex Sheets – spreadsheets' },
+  writer: { page: '/pdex-docs/writer.html', name: 'PDex Writer', ico: 'writer.ico', desc: 'PDex Writer – documents' },
+  slides: { page: '/pdex-docs/slides.html', name: 'PDex Slides', ico: 'slides.ico', desc: 'PDex Slides – presentations' },
+  drive: { page: '/pdex-docs/index.html#drive', name: 'PDex Drive', ico: 'drive.ico', desc: 'PDex Drive – your files' },
+  ziv: { page: '/pdex-docs/ziv.html', name: 'PDex ZIV', ico: 'ziv.ico', desc: 'PDex ZIV – portable documents' },
+  pack: { page: '/pdex-docs/pack.html#extract', name: 'PDex Pack', ico: 'pack.ico', desc: 'PDex Pack – pack, open and share .pdpack files' },
 };
 // which app to open: --open=sheets (shortcut) or pdex://open/sheets (website "Open PDex" button)
 function appFromArgs(argv) {
